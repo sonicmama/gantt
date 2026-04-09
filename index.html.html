@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>거창유기 총괄 마일스톤</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;background:#fff;color:#1a1a1a;font-size:14px;}
+.wrap{padding:16px;}
+h1{font-size:16px;font-weight:600;margin-bottom:12px;color:#1a1a1a;}
+.today-info{font-size:12px;color:#c0392b;font-weight:500;margin-bottom:8px;padding:6px 10px;background:#fef2f2;border-radius:6px;display:inline-block;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;}
+.legend-dot{width:10px;height:10px;border-radius:2px;}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+.toolbar label{font-size:12px;color:#555;}
+.toolbar select{font-size:12px;padding:4px 8px;border:1px solid #ddd;border-radius:5px;background:#fff;color:#1a1a1a;}
+.toolbar input[type=checkbox]{width:15px;height:15px;cursor:pointer;}
+.gantt-outer{overflow-x:auto;width:100%;border:1px solid #e8e8e8;border-radius:8px;}
+table{border-collapse:collapse;width:max-content;min-width:100%;}
+thead tr:first-child th{background:#f8f8f8;}
+thead tr:last-child th{background:#fafafa;}
+th{font-size:11px;font-weight:500;color:#888;text-align:center;padding:5px 2px;border-bottom:1px solid #ececec;white-space:nowrap;}
+th.month-th{font-size:12px;font-weight:600;color:#333;text-align:left;padding:6px 10px;border-right:1px solid #e0e0e0;}
+.col-info{width:175px;min-width:175px;position:sticky;left:0;background:#fff;z-index:2;border-right:1px solid #e0e0e0;}
+.col-sub{width:105px;min-width:105px;position:sticky;left:175px;background:#fff;z-index:2;border-right:1px solid #e0e0e0;}
+.group-row td{background:#f5f5f5;cursor:pointer;user-select:none;}
+.group-row:hover td{background:#eeeeee;}
+.group-row .info-cell{display:flex;align-items:center;gap:6px;padding:7px 8px;}
+.toggle{font-size:9px;color:#999;display:inline-block;transition:transform 0.15s;}
+.toggle.open{transform:rotate(90deg);}
+.sub-row td{background:#fff;}
+.sub-row:hover td{background:#fafafa;}
+.sub-row .info-cell{padding:4px 8px 4px 24px;font-size:12px;color:#555;}
+.sub-row .sub-cell{padding:4px 6px;color:#aaa;font-size:11px;}
+td.day-cell{width:22px;min-width:22px;max-width:22px;padding:2px 0;border-left:1px solid #f2f2f2;position:relative;vertical-align:middle;}
+td.day-cell.today-col{background:#fff5f5;}
+td.day-cell.weekend{background:#fafafa;}
+.bar{display:block;height:13px;border-radius:3px;margin:auto;}
+.group-bar{height:8px;opacity:0.25;}
+.p1{background:#1D9E75;}
+.p2{background:#378ADD;}
+.p3{background:#7F77DD;}
+.today-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#E24B4A;z-index:3;opacity:0.7;}
+.active-badge{font-size:10px;padding:1px 5px;border-radius:3px;background:#e8faf4;color:#0f6e56;font-weight:500;}
+.active-dot{width:6px;height:6px;border-radius:50%;background:#1D9E75;display:inline-block;margin-right:4px;flex-shrink:0;}
+.pri-badge{font-size:10px;padding:1px 6px;border-radius:3px;font-weight:500;}
+.pri-1{background:#e8faf4;color:#0f6e56;}
+.pri-2{background:#e6f1fb;color:#185fa5;}
+.pri-3{background:#eeedfe;color:#534ab7;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>거창유기 총괄 마일스톤 2026</h1>
+<div class="today-info" id="today-info"></div>
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot p1"></div>중요도 1 (최우선)</div>
+  <div class="legend-item"><div class="legend-dot p2"></div>중요도 2</div>
+  <div class="legend-item"><div class="legend-dot p3"></div>중요도 3</div>
+  <div class="legend-item" style="margin-left:8px;"><span style="display:inline-block;width:3px;height:12px;background:#E24B4A;border-radius:1px;vertical-align:middle;margin-right:4px;"></span>오늘</div>
+</div>
+<div class="toolbar">
+  <label>중요도 필터:</label>
+  <select id="filter-priority" onchange="render()">
+    <option value="0">전체 보기</option>
+    <option value="1">1순위만</option>
+    <option value="2">1·2순위</option>
+  </select>
+  <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+    <input type="checkbox" id="filter-today" onchange="render()">
+    오늘 진행 중인 것만 보기
+  </label>
+</div>
+<div class="gantt-outer" id="gantt-outer"></div>
+</div>
+
+<script>
+const PROJECTS = [
+  {id:1, name:"결 시리즈", priority:1, desc:"거창유기 확장 기본 수익 제품", tasks:[
+    {name:"제품 기획 및 설계",start:"2026-04-01",end:"2026-04-15"},
+    {name:"시제품 제작",start:"2026-04-10",end:"2026-05-05"},
+    {name:"품질 검수",start:"2026-05-06",end:"2026-05-20"},
+    {name:"이미지/상세페이지 제작",start:"2026-05-15",end:"2026-06-05"},
+    {name:"판매 런칭",start:"2026-06-01",end:"2026-07-03"},
+  ]},
+  {id:2, name:"프레스라인 (반상기+)", priority:1, desc:"타사 경쟁제품 시장 장악 방안", tasks:[
+    {name:"경쟁 분석",start:"2026-04-01",end:"2026-04-20"},
+    {name:"제품 설계",start:"2026-04-15",end:"2026-05-10"},
+    {name:"시제품 제작",start:"2026-05-01",end:"2026-06-01"},
+    {name:"마케팅 준비",start:"2026-05-20",end:"2026-06-20"},
+    {name:"출시",start:"2026-06-15",end:"2026-07-03"},
+  ]},
+  {id:3, name:"단조 시리즈", priority:1, desc:"표면 단조 문양 상품 구성", tasks:[
+    {name:"문양 디자인",start:"2026-04-01",end:"2026-04-20"},
+    {name:"시제품 제작",start:"2026-04-15",end:"2026-05-15"},
+    {name:"품질 확인",start:"2026-05-10",end:"2026-05-31"},
+    {name:"판매 준비",start:"2026-05-25",end:"2026-06-30"},
+  ]},
+  {id:4, name:"대형 할인 행사 일정", priority:1, desc:"강세일·와디즈·브랜드데이 준비", tasks:[
+    {name:"행사 기획",start:"2026-04-01",end:"2026-04-25"},
+    {name:"준비물 확정",start:"2026-04-20",end:"2026-05-15"},
+    {name:"콘텐츠 제작",start:"2026-05-10",end:"2026-06-10"},
+    {name:"행사 실행",start:"2026-06-01",end:"2026-07-03"},
+  ]},
+  {id:5, name:"외주제작 (OEM/ODM)", priority:2, desc:"외주 제작 요청 사항", tasks:[
+    {name:"업체 선정",start:"2026-04-01",end:"2026-04-20"},
+    {name:"사양 협의",start:"2026-04-15",end:"2026-05-10"},
+    {name:"샘플 수령·검토",start:"2026-05-05",end:"2026-05-31"},
+    {name:"양산 진행",start:"2026-06-01",end:"2026-07-03"},
+  ]},
+  {id:6, name:"식판 (신규 및 기존)", priority:2, desc:"기존 재생산 및 신규 식판 개발", tasks:[
+    {name:"기존 재생산 발주",start:"2026-04-05",end:"2026-04-30"},
+    {name:"신규 식판 설계",start:"2026-04-15",end:"2026-05-20"},
+    {name:"샘플 제작",start:"2026-05-15",end:"2026-06-15"},
+    {name:"출시 준비",start:"2026-06-10",end:"2026-07-03"},
+  ]},
+  {id:7, name:"양주잔 신규 / 와인잔 재출시", priority:2, desc:"양주잔 라인 강화 제품 개발", tasks:[
+    {name:"디자인 기획",start:"2026-04-10",end:"2026-05-01"},
+    {name:"시제품 제작",start:"2026-04-25",end:"2026-05-25"},
+    {name:"이미지 촬영",start:"2026-05-20",end:"2026-06-10"},
+    {name:"판매 등록",start:"2026-06-05",end:"2026-06-30"},
+  ]},
+  {id:8, name:"신규 괄사 라인업", priority:2, desc:"롤러 형태 괄사 신시장 개척", tasks:[
+    {name:"시장 조사",start:"2026-04-01",end:"2026-04-25"},
+    {name:"제품 개발",start:"2026-04-20",end:"2026-05-31"},
+    {name:"마케팅 기획",start:"2026-05-15",end:"2026-06-20"},
+    {name:"출시",start:"2026-06-15",end:"2026-07-03"},
+  ]},
+  {id:9, name:"꽃모양 뚜껑 라인업", priority:2, desc:"꽃잎 모양 기본 뚜껑 라인업", tasks:[
+    {name:"디자인 확정",start:"2026-04-05",end:"2026-04-30"},
+    {name:"금형 제작",start:"2026-04-25",end:"2026-06-01"},
+    {name:"샘플 검토",start:"2026-06-01",end:"2026-06-25"},
+    {name:"전 제품 적용",start:"2026-06-20",end:"2026-07-03"},
+  ]},
+  {id:10, name:"글라유 라인업", priority:2, desc:"유리 결합 제품군", tasks:[
+    {name:"소재 조달",start:"2026-04-15",end:"2026-05-10"},
+    {name:"시제품 제작",start:"2026-05-05",end:"2026-06-05"},
+    {name:"출시 준비",start:"2026-06-01",end:"2026-07-03"},
+  ]},
+  {id:11, name:"UV DTF 적용", priority:3, desc:"UV-DTF 아이템 개발", tasks:[
+    {name:"기술 조사",start:"2026-04-10",end:"2026-05-10"},
+    {name:"테스트 제작",start:"2026-05-01",end:"2026-06-01"},
+    {name:"적용 검토",start:"2026-06-01",end:"2026-07-03"},
+  ]},
+  {id:12, name:"미국 타겟 제품 개발", priority:3, desc:"미국 시장 오브제 형태 제품개발", tasks:[
+    {name:"시장 조사",start:"2026-04-01",end:"2026-04-30"},
+    {name:"컨셉 개발",start:"2026-04-20",end:"2026-05-31"},
+    {name:"시제품",start:"2026-05-20",end:"2026-07-03"},
+  ]},
+];
+
+const START_DATE = new Date("2026-04-01");
+const END_DATE   = new Date("2026-07-03");
+const TODAY      = new Date();
+
+function dateToIdx(d){
+  return Math.floor((new Date(d)-START_DATE)/(1000*60*60*24));
+}
+const TODAY_IDX = dateToIdx(TODAY);
+
+function buildDayList(){
+  const days=[];
+  let d=new Date(START_DATE);
+  while(d<=END_DATE){days.push(new Date(d));d.setDate(d.getDate()+1);}
+  return days;
+}
+const DAYS=buildDayList();
+
+const KO_MONTHS=["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
+const KO_DAYS=["일","월","화","수","목","금","토"];
+
+function formatToday(){
+  const d=TODAY;
+  return `오늘: ${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${KO_DAYS[d.getDay()]}) — 초록 점 = 오늘 진행 중인 단계`;
+}
+
+function render(){
+  const filterP=parseInt(document.getElementById("filter-priority").value);
+  const filterToday=document.getElementById("filter-today").checked;
+
+  let projects=PROJECTS.filter(p=>{
+    if(filterP===1) return p.priority===1;
+    if(filterP===2) return p.priority<=2;
+    return true;
+  });
+  if(filterToday){
+    projects=projects.filter(p=>p.tasks.some(t=>{
+      const s=dateToIdx(t.start),e=dateToIdx(t.end);
+      return TODAY_IDX>=s&&TODAY_IDX<=e;
+    }));
+  }
+
+  let months={};
+  DAYS.forEach(d=>{
+    const key=d.getFullYear()+"-"+d.getMonth();
+    if(!months[key]) months[key]={label:KO_MONTHS[d.getMonth()],count:0};
+    months[key].count++;
+  });
+
+  let html=`<table><thead><tr>
+    <th class="col-info" rowspan="2" style="text-align:left;padding:7px 10px;">프로젝트</th>
+    <th class="col-sub" rowspan="2" style="text-align:left;padding:7px 8px;">단계</th>`;
+  Object.values(months).forEach(m=>{
+    html+=`<th class="month-th" colspan="${m.count}">${m.label}</th>`;
+  });
+  html+=`</tr><tr>`;
+  DAYS.forEach((d,i)=>{
+    const isWe=d.getDay()===0||d.getDay()===6;
+    const isT=i===TODAY_IDX;
+    html+=`<th style="width:22px;min-width:22px;${isWe?"color:#ccc;":""}${isT?"color:#E24B4A;font-weight:700;":""}">${d.getDate()}</th>`;
+  });
+  html+=`</tr></thead><tbody>`;
+
+  projects.forEach(p=>{
+    const pClass=`p${p.priority}`;
+    let pStart=Infinity,pEnd=-Infinity;
+    p.tasks.forEach(t=>{pStart=Math.min(pStart,dateToIdx(t.start));pEnd=Math.max(pEnd,dateToIdx(t.end));});
+
+    const todayActive=p.tasks.some(t=>{
+      const s=dateToIdx(t.start),e=dateToIdx(t.end);
+      return TODAY_IDX>=s&&TODAY_IDX<=e;
+    });
+
+    html+=`<tr class="group-row" onclick="toggleGroup(${p.id})">
+      <td class="col-info">
+        <div class="info-cell">
+          <span class="toggle open" id="toggle-${p.id}">▶</span>
+          <span style="font-size:13px;font-weight:500;">${p.name}</span>
+          ${todayActive?`<span class="active-badge">진행중</span>`:""}
+        </div>
+      </td>
+      <td class="col-sub" style="padding:5px 6px;"><span class="pri-badge pri-${p.priority}">우선순위 ${p.priority}</span></td>`;
+
+    DAYS.forEach((d,i)=>{
+      const isWe=d.getDay()===0||d.getDay()===6;
+      const isT=i===TODAY_IDX;
+      const inRange=i>=pStart&&i<=pEnd;
+      html+=`<td class="day-cell${isWe?" weekend":""}${isT?" today-col":""}">`;
+      if(isT) html+=`<div class="today-line"></div>`;
+      if(inRange) html+=`<span class="bar group-bar ${pClass}"></span>`;
+      html+=`</td>`;
+    });
+    html+=`</tr>`;
+
+    p.tasks.forEach((t,ti)=>{
+      const s=dateToIdx(t.start),e=dateToIdx(t.end);
+      const isActiveToday=TODAY_IDX>=s&&TODAY_IDX<=e;
+      html+=`<tr class="sub-row" id="sub-${p.id}-${ti}">
+        <td class="col-info">
+          <div class="info-cell" style="padding:3px 8px 3px 24px;font-size:12px;">
+            ${isActiveToday?`<span class="active-dot"></span>`:""}
+            <span style="${isActiveToday?"color:#0f6e56;font-weight:500;":"color:#555;"}">${t.name}</span>
+          </div>
+        </td>
+        <td class="col-sub" style="padding:3px 6px;font-size:11px;color:#aaa;">${t.start.slice(5).replace("-","/")}~${t.end.slice(5).replace("-","/")}</td>`;
+      DAYS.forEach((d,i)=>{
+        const isWe=d.getDay()===0||d.getDay()===6;
+        const isT=i===TODAY_IDX;
+        const inBar=i>=s&&i<=e;
+        html+=`<td class="day-cell${isWe?" weekend":""}${isT?" today-col":""}">`;
+        if(isT) html+=`<div class="today-line"></div>`;
+        if(inBar) html+=`<span class="bar ${pClass}"></span>`;
+        html+=`</td>`;
+      });
+      html+=`</tr>`;
+    });
+  });
+
+  html+=`</tbody></table>`;
+  document.getElementById("gantt-outer").innerHTML=html;
+}
+
+function toggleGroup(id){
+  const toggle=document.getElementById(`toggle-${id}`);
+  const project=PROJECTS.find(p=>p.id===id);
+  const isOpen=toggle.classList.contains("open");
+  project.tasks.forEach((_,ti)=>{
+    const row=document.getElementById(`sub-${id}-${ti}`);
+    if(row) row.style.display=isOpen?"none":"";
+  });
+  toggle.classList.toggle("open",!isOpen);
+}
+
+document.getElementById("today-info").textContent=formatToday();
+render();
+</script>
+</body>
+</html>
